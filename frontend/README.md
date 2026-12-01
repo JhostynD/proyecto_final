@@ -6,7 +6,7 @@ Interfaz web de FILA CERO construida con **React 19 + Vite 8**.
 
 ## Requisitos
 
-- Node.js 18 o superior.
+- Node.js 22 LTS (22.13 o posterior de esa serie).
 - El backend de FILA CERO en ejecución (por defecto en `http://localhost:3000`).
 
 ---
@@ -15,20 +15,20 @@ Interfaz web de FILA CERO construida con **React 19 + Vite 8**.
 
 ```bash
 cd frontend
-npm install
+npm ci
 ```
 
 ---
 
 ## Variables de entorno
 
-El frontend no requiere un archivo `.env` propio para el entorno local: la URL del backend
-(`http://localhost:3000`) está configurada como valor por defecto en `src/lib/api.js`.
+En desarrollo, el cliente usa `http://localhost:3000/api` por defecto. Con esa
+dirección puedes iniciar Vite sin crear un archivo `.env`.
 
 Para apuntar a un backend diferente (por ejemplo, en producción), crea `frontend/.env`:
 
 ```
-VITE_API_URL=https://tu-dominio.com
+VITE_API_URL=https://tu-dominio.com/api
 ```
 
 ---
@@ -51,8 +51,11 @@ La aplicación estará disponible en `http://localhost:5173`.
 npm run build
 ```
 
-Los archivos estáticos se generarán en `frontend/dist/`. Pueden servirse con cualquier
-servidor web estático (Nginx, Netlify, Cloudflare Pages, etc.).
+Los archivos estáticos se generarán en `frontend/dist/`. El servidor Express los sirve
+desde el puerto 3000 después de ejecutar el build.
+
+Para servir la interfaz y la API desde el mismo origen, configura `VITE_API_URL=/api`
+antes de compilar. En Vercel, usa la URL completa de la API de Render, terminada en `/api`.
 
 Para previsualizar el build localmente:
 

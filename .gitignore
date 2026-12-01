@@ -62,5 +62,11 @@ __pycache__/
 .gemini/
 
 # Respaldos y volcados SQL con datos reales
+/backups/
 docs/backup_*.sql
 *.backup.sql
+
+# Inventarios locales del repositorio y temporales de Office
+/arbol.txt
+/lista_git.txt
+~$*

@@ -2,6 +2,8 @@
 
 FILA CERO es una aplicación web para solicitar y gestionar turnos de atención de forma digital. Permite a los usuarios pedir su turno desde el navegador, seguir el estado de su espera y recibir notificaciones en tiempo real. El personal de atención dispone de un panel de administración para gestionar la cola y registrar cada atención.
 
+[Abrir FILA CERO](https://proyecto-final-three-neon.vercel.app) · [Consultar los servicios de la API](https://fila-cero-api.onrender.com/api/servicios)
+
 ---
 
 ## Problema que resuelve
@@ -16,7 +18,7 @@ En muchos puntos de atención presencial los turnos se siguen manejando con pape
 
 - Registrarse con verificación de correo electrónico (el sistema envía un enlace de confirmación).
 - Iniciar sesión con JWT de sesión; recuperación de contraseña mediante enlace seguro por correo.
-- Solicitar turno inmediato o cita programada en un servicio disponible.
+- Solicitar un turno inmediato o reservar una cita, según la modalidad que admita cada servicio. Algunos servicios también piden indicar el tema de la atención.
 - Consultar sus turnos activos, posición en la fila y tiempo estimado de espera.
 - Cancelar turnos o citas propias.
 - Recibir notificaciones en tiempo real (SSE) cuando cambia el estado de un turno.
@@ -75,9 +77,9 @@ En muchos puntos de atención presencial los turnos se siguen manejando con pape
 
 ## Requisitos previos
 
-- Node.js 18 o superior.
+- Node.js 22 LTS (22.13 o posterior de esa serie) y npm.
 - MariaDB 10.4+ o MySQL 8.0+.
-- Una cuenta SMTP para el envío de correos de verificación y recuperación (por ejemplo, [Brevo](https://www.brevo.com/) en su plan gratuito). Sin SMTP configurado, las funcionalidades de verificación de correo y recuperación de contraseña no estarán disponibles, aunque el resto del sistema funcionará.
+- Una cuenta SMTP para enviar enlaces de verificación y recuperación de contraseña. Por defecto, las cuentas nuevas necesitan confirmar su correo antes de iniciar sesión.
 
 ---
 
@@ -86,7 +88,7 @@ En muchos puntos de atención presencial los turnos se siguen manejando con pape
 ### 1. Clonar el repositorio
 
 ```bash
-git clone https://github.com/JhostynD/proyecto_final.git
+git clone --branch deploy/gratis https://github.com/JhostynD/proyecto_final.git
 cd proyecto_final
 ```
 
@@ -94,21 +96,21 @@ cd proyecto_final
 
 ```bash
 # Dependencias del monorepo (script de desarrollo conjunto)
-npm install
+npm ci
 
 # Dependencias del backend
-npm install --prefix backend
+npm ci --prefix backend
 
 # Dependencias del frontend
-npm install --prefix frontend
+npm ci --prefix frontend
 ```
 
 ### 3. Configurar la base de datos
 
-Abre tu cliente de MariaDB/MySQL e importa el esquema completo:
+Para una instalación nueva, abre el cliente `mysql` desde la raíz del repositorio con una cuenta que pueda crear bases de datos. Dentro del cliente, ejecuta
 
-```bash
-mysql -u root -p < backend/database.sql
+```sql
+SOURCE backend/database.sql
 ```
 
 Esto crea la base de datos `turnos_db` con las **7 tablas** necesarias y los 5 servicios de ejemplo.
@@ -122,26 +124,28 @@ Esto crea la base de datos `turnos_db` con las **7 tablas** necesarias y los 5 s
 > mysql -u root -p turnos_db < backend/migracion_correo_003.sql
 > ```
 >
-> Cada migración usa `IF NOT EXISTS` / `IF NOT EXISTS ADD COLUMN`, por lo que es
-> segura de aplicar aunque la columna o tabla ya exista.
+> Revisa cuáles de estas migraciones ya se aplicaron antes de actualizar una base existente.
 
 ### 4. Configurar variables de entorno del backend
 
-```bash
-cp backend/.env.example backend/.env
+```powershell
+if (!(Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
 ```
 
-Edita `backend/.env` y completa al menos estos valores:
+La plantilla incluye valores de despliegue. Para trabajar en local, edita `backend/.env` con los datos de tu instalación.
 
 | Variable | Descripción |
 |---|---|
+| `NODE_ENV` | `development` en local |
 | `DB_HOST` | Host de MariaDB (normalmente `localhost`) |
 | `DB_PORT` | Puerto de MariaDB (normalmente `3306`) |
 | `DB_NAME` | Nombre de la base de datos (`turnos_db`) |
 | `DB_USER` | Usuario de MariaDB |
 | `DB_PASSWORD` | Contraseña del usuario de MariaDB |
+| `DB_SSL` | `false` para un servidor local sin TLS. Usa `true` si tu servidor exige TLS |
 | `JWT_SECRET` | Clave secreta para firmar los tokens JWT — **debe ser larga y aleatoria** |
-| `FRONTEND_URL` | URL del frontend (por defecto `http://localhost:5173`) |
+| `FRONTEND_URL` | Origen para los enlaces por correo. En local, `http://localhost:5173` |
+| `CORS_ORIGINS` | Orígenes permitidos por el navegador. En local, `http://localhost:5173` |
 | `EMAIL_ENABLED` | `true` para activar el envío de correos, `false` para desactivarlo |
 | `SMTP_HOST` | Servidor SMTP |
 | `SMTP_PORT` | Puerto SMTP (587 para STARTTLS) |
@@ -173,6 +177,8 @@ npm run dev
 - Backend disponible en `http://localhost:3000`
 - Frontend disponible en `http://localhost:5173`
 
+Abre `http://localhost:3000/api/servicios` para comprobar la conexión entre la API y la base de datos. Deberías recibir el catálogo de servicios en JSON.
+
 ### Solo backend
 
 ```bash
@@ -196,6 +202,15 @@ npm run build
 # Los archivos estáticos quedan en frontend/dist/
 ```
 
+### Despliegue de la rama `deploy/gratis`
+
+| Servicio | Directorio raíz | Configuración |
+|---|---|---|
+| Vercel (interfaz) | `frontend/` | Compilar con `npm run build` y publicar `dist/`. Definir `VITE_API_URL=https://fila-cero-api.onrender.com/api` antes de compilar. |
+| Render (API) | `backend/` | Instalar con `npm ci` e iniciar con `npm start`. Configurar la base de datos, el secreto JWT y las variables de correo en el servicio. |
+
+En Render, configura `FRONTEND_URL` con el dominio de producción de Vercel y comprueba que `CORS_ORIGINS` incluya ese mismo origen si está definida. Cada URL de vista previa de Vercel tiene un origen distinto.
+
 ---
 
 ## Estructura del proyecto
@@ -218,12 +233,14 @@ proyecto_final/
 │   └── package.json
 ├── frontend/
 │   ├── src/
-│   │   ├── pages/             — Páginas React (15 páginas)
+│   │   ├── pages/             — Páginas React
 │   │   ├── components/        — Componentes reutilizables
 │   │   ├── lib/api.js         — Cliente HTTP centralizado con manejo de sesión
 │   │   └── App.jsx            — Enrutamiento principal
+│   ├── public/                — Recursos estáticos
+│   ├── vercel.json            — Reglas de navegación de la aplicación
 │   └── package.json
-├── docs/                      — Informes técnicos de auditoría y migración
+├── docs/                      — Informes técnicos y material del proyecto
 ├── package.json               — Scripts del monorepo (dev, build, lint)
 └── README.md
 ```
@@ -287,7 +304,6 @@ Las rutas de administración requieren además rol `admin`.
 ## Notas adicionales
 
 - Los días festivos de Colombia (Ley 51 de 1983) se excluyen automáticamente de los horarios disponibles.
-- Las migraciones usan `IF NOT EXISTS` y son idempotentes: se pueden aplicar varias veces sin riesgo.
 - El proyecto no tiene asociada ninguna entidad real; los servicios de ejemplo son ficticios (caso de estudio financiero).
 
 ---
@@ -297,8 +313,4 @@ Las rutas de administración requieren además rol `admin`.
 - **Programa:** Tecnología en Análisis y Desarrollo de Software (ADSO)
 - **Ficha:** 3169892
 - **Centro:** SENA CTMA — Regional Antioquia
--Integrantes del equipo:
-
-Jhostyn David Sanchez Asprilla
-
-Miguel Angel Loaisa Monsalve
+- **Integrantes del equipo:** Jhostyn David Sanchez Asprilla y Miguel Angel Loaisa Monsalve
